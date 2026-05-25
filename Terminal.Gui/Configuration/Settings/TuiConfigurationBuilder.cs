@@ -152,15 +152,17 @@ public class TuiConfigurationBuilder
     /// <summary>
     ///     Binds the "Theme" scalar key from configuration to <see cref="ThemeSettings.Defaults"/>.
     ///     Unlike other settings, "Theme" is a scalar value (e.g., "Dark"), not a nested section.
+    /// <summary>
+    ///     Binds the scalar "Theme" key from configuration. When absent, resets to default
+    ///     so stale state from a previous apply doesn't persist.
     /// </summary>
     private static void BindThemeScalar (IConfiguration config)
     {
         string? themeValue = config ["Theme"];
 
-        if (!string.IsNullOrEmpty (themeValue))
-        {
-            ThemeSettings.Defaults = new ThemeSettings { Theme = themeValue };
-        }
+        ThemeSettings.Defaults = string.IsNullOrEmpty (themeValue)
+                                     ? new ThemeSettings ()
+                                     : new ThemeSettings { Theme = themeValue };
     }
 
     /// <summary>
@@ -193,11 +195,16 @@ public class TuiConfigurationBuilder
         {
             // Nested object format: { "Driver": { "Force16Colors": true } }
             section.Bind (settings);
+
+            // Also overlay flat dotted keys, but only for properties that the section
+            // did not already set (still at POCO default). This handles mixed-format configs
+            // where a higher-precedence flat key should override a lower-precedence section.
+            T defaults = new ();
+            BindFlatDottedKeysIfDefault (config, sectionName, settings, defaults);
         }
         else
         {
-            // Flat dotted-key format: { "Driver.Force16Colors": true }
-            // MEC JSON provider stores these literally; manually map them to properties.
+            // Flat dotted-key format only: { "Driver.Force16Colors": true }
             BindFlatDottedKeys (config, sectionName, settings);
         }
 
@@ -209,6 +216,7 @@ public class TuiConfigurationBuilder
     ///     to the corresponding properties on the settings POCO.
     /// </summary>
     [UnconditionalSuppressMessage ("Trimming", "IL2026", Justification = "Settings POCOs are simple types.")]
+    [UnconditionalSuppressMessage ("Trimming", "IL2090", Justification = "Settings POCOs are simple types preserved by DynamicDependency in ConfigPropertyHostTypes.")]
     private static void BindFlatDottedKeys<T> (IConfiguration config, string sectionName, T settings)
     {
         string prefix = sectionName + ".";
@@ -237,9 +245,59 @@ public class TuiConfigurationBuilder
                     prop.SetValue (settings, converted);
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Skip properties that can't be converted
+                Tracing.Trace.Configuration (flatKey, "ConvertError", $"Cannot convert '{value}' to {prop.PropertyType.Name}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Binds flat dotted keys only for properties that are still at their POCO default value.
+    ///     Used when a nested section exists but higher-precedence flat keys may override specific properties.
+    /// </summary>
+    [UnconditionalSuppressMessage ("Trimming", "IL2026", Justification = "Settings POCOs are simple types.")]
+    [UnconditionalSuppressMessage ("Trimming", "IL2090", Justification = "Settings POCOs are simple types preserved by DynamicDependency in ConfigPropertyHostTypes.")]
+    private static void BindFlatDottedKeysIfDefault<T> (IConfiguration config, string sectionName, T settings, T defaults)
+    {
+        string prefix = sectionName + ".";
+
+        foreach (System.Reflection.PropertyInfo prop in typeof (T).GetProperties (System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        {
+            if (!prop.CanWrite)
+            {
+                continue;
+            }
+
+            // Only overlay if the section binding left the property at its default
+            object? currentValue = prop.GetValue (settings);
+            object? defaultValue = prop.GetValue (defaults);
+
+            if (!Equals (currentValue, defaultValue))
+            {
+                continue;
+            }
+
+            string flatKey = prefix + prop.Name;
+            string? value = config [flatKey];
+
+            if (value is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                object? converted = ConvertValue (value, prop.PropertyType);
+
+                if (converted is not null)
+                {
+                    prop.SetValue (settings, converted);
+                }
+            }
+            catch (Exception ex)
+            {
+                Tracing.Trace.Configuration (flatKey, "ConvertError", $"Cannot convert '{value}' to {prop.PropertyType.Name}: {ex.Message}");
             }
         }
     }

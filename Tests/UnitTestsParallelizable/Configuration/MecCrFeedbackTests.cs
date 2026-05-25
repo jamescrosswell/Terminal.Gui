@@ -170,4 +170,104 @@ public class MecCrFeedbackTests
         string? themeValue = config ["Theme"];
         Assert.Equal ("Dark", themeValue);
     }
+
+    /// <summary>
+    ///     CR Issue (Round 2): Mixed format — when a config has BOTH nested section AND flat dotted keys
+    ///     for the same section, the flat keys should overlay (not be ignored).
+    ///     E.g. { "Driver": { "SizeDetection": "AnsiQuery" }, "Driver.Force16Colors": true }
+    /// </summary>
+    [Fact]
+    public void BindSection_MixedFormat_FlatKeysOverlayNestedSection ()
+    {
+        // Arrange: Lower-priority source has nested section, higher-priority has flat dotted key
+        string json = """
+                      {
+                        "Driver": { "Force16Colors": false },
+                        "Driver.Force16Colors": true
+                      }
+                      """;
+
+        TuiConfigurationBuilder builder = new ();
+        builder.RuntimeConfig = json;
+
+        DriverSettings originalDriver = DriverSettings.Defaults;
+
+        try
+        {
+            // Act
+            builder.ApplyToStaticFacades ();
+
+            // Assert: The flat dotted key should overlay the nested section value
+            Assert.True (DriverSettings.Defaults.Force16Colors);
+        }
+        finally
+        {
+            DriverSettings.Defaults = originalDriver;
+        }
+    }
+
+    /// <summary>
+    ///     CR Issue (Round 2): When Theme key is absent from config, BindThemeScalar should
+    ///     reset ThemeSettings.Defaults so stale state from a previous apply doesn't persist.
+    /// </summary>
+    [Fact]
+    public void BindThemeScalar_AbsentThemeKey_ResetsToDefault ()
+    {
+        ThemeSettings originalTheme = ThemeSettings.Defaults;
+
+        try
+        {
+            // Arrange: First apply sets a theme
+            TuiConfigurationBuilder builder1 = new ();
+            builder1.RuntimeConfig = """{ "Theme": "Dark" }""";
+            builder1.ApplyToStaticFacades ();
+            Assert.Equal ("Dark", ThemeSettings.Defaults.Theme);
+
+            // Act: Second apply with no Theme key — should reset to default
+            TuiConfigurationBuilder builder2 = new ();
+            builder2.RuntimeConfig = """{ }""";
+            builder2.ApplyToStaticFacades ();
+
+            // Assert: Theme should be reset (not still "Dark")
+            Assert.NotEqual ("Dark", ThemeSettings.Defaults.Theme);
+        }
+        finally
+        {
+            ThemeSettings.Defaults = originalTheme;
+        }
+    }
+
+    /// <summary>
+    ///     CR Issue (Round 2): ConvertValue silently swallows conversion exceptions.
+    ///     Conversion failures should not crash AND the property should remain at its default value.
+    ///     (Trace output is DEBUG-only so we verify behavior, not trace assertions.)
+    /// </summary>
+    [Fact]
+    public void BindFlatDottedKeys_ConversionFailure_LeavesPropertyAtDefault ()
+    {
+        // Arrange: A flat key with a value that can't be converted to the target property type
+        string json = """
+                      {
+                        "Driver.Force16Colors": "not-a-bool"
+                      }
+                      """;
+
+        TuiConfigurationBuilder builder = new ();
+        builder.RuntimeConfig = json;
+
+        DriverSettings originalDriver = DriverSettings.Defaults;
+
+        try
+        {
+            // Act: Should not throw
+            builder.ApplyToStaticFacades ();
+
+            // Assert: The property remains at its default (false) since conversion failed
+            Assert.False (DriverSettings.Defaults.Force16Colors);
+        }
+        finally
+        {
+            DriverSettings.Defaults = originalDriver;
+        }
+    }
 }
