@@ -63,11 +63,8 @@ public class MecThemeManager : IThemeManager
             return false;
         }
 
-        // Update the settings POCO only on success
+        // Update the settings POCO
         ThemeSettings.Defaults.Theme = themeName;
-
-        // Re-apply all ThemeScope POCOs from configuration
-        _builder.ApplyToStaticFacades ();
 
         return true;
     }

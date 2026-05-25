@@ -1,6 +1,6 @@
 # Spec: Replace ConfigurationManager (CM) with Microsoft.Extensions.Configuration (MEC)
 
-> **Status:** Draft — awaiting review and debate before any implementation begins.
+> **Status:** In Progress — initial implementation underway; spec evolving alongside code.
 > **Tracking Issue:** [#4943](https://github.com/gui-cs/Terminal.Gui/issues/4943)
 > **Related analysis:** See [@tig's AOT binary-size comment](https://github.com/gui-cs/Terminal.Gui/issues/4943#issuecomment-XXXXXX)
 

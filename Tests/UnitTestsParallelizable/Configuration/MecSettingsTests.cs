@@ -6,6 +6,11 @@ using Microsoft.Extensions.Configuration;
 namespace ConfigurationTests;
 
 /// <summary>Tests for the MEC-based settings POCOs and <see cref="TuiConfigurationBuilder"/>.</summary>
+/// <remarks>
+///     Tests that mutate static Defaults properties use try/finally to restore originals.
+///     Serialized via [Collection] to prevent parallel interference.
+/// </remarks>
+[Collection ("StaticSettingsTests")]
 public class MecSettingsTests
 {
     [Fact]

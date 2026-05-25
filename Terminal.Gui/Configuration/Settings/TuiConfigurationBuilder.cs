@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
 
 namespace Terminal.Gui.Configuration;
 
@@ -114,8 +113,10 @@ public class TuiConfigurationBuilder
     {
         IConfiguration config = Configuration;
 
+        // ThemeSettings is special: "Theme" is a scalar key, not a nested section
+        BindThemeScalar (config);
+
         // SettingsScope POCOs
-        BindSection<ThemeSettings> (config, "Theme", s => ThemeSettings.Defaults = s);
         BindSection<ApplicationSettings> (config, "Application", s => ApplicationSettings.Defaults = s);
         BindSection<DriverSettings> (config, "Driver", s => DriverSettings.Defaults = s);
         BindSection<FileDialogSettings> (config, "FileDialog", s => FileDialogSettings.Defaults = s);
@@ -141,7 +142,25 @@ public class TuiConfigurationBuilder
         BindSection<TextFieldSettings> (config, "TextField", s => TextFieldSettings.Defaults = s);
         BindSection<TextViewSettings> (config, "TextView", s => TextViewSettings.Defaults = s);
         BindSection<WindowSettings> (config, "Window", s => WindowSettings.Defaults = s);
-        BindSection<GlyphSettings> (config, "Glyphs", s => GlyphSettings.Defaults = s);
+        BindSection<GlyphSettings> (config, "Glyphs", s =>
+        {
+            GlyphSettings.Defaults = s;
+            s.ApplyToStaticGlyphs ();
+        });
+    }
+
+    /// <summary>
+    ///     Binds the "Theme" scalar key from configuration to <see cref="ThemeSettings.Defaults"/>.
+    ///     Unlike other settings, "Theme" is a scalar value (e.g., "Dark"), not a nested section.
+    /// </summary>
+    private static void BindThemeScalar (IConfiguration config)
+    {
+        string? themeValue = config ["Theme"];
+
+        if (!string.IsNullOrEmpty (themeValue))
+        {
+            ThemeSettings.Defaults = new ThemeSettings { Theme = themeValue };
+        }
     }
 
     /// <summary>
@@ -168,7 +187,98 @@ public class TuiConfigurationBuilder
     private static void BindSection<T> (IConfiguration config, string sectionName, Action<T> apply) where T : new ()
     {
         T settings = new ();
-        config.GetSection (sectionName).Bind (settings);
+        IConfigurationSection section = config.GetSection (sectionName);
+
+        if (section.Exists ())
+        {
+            // Nested object format: { "Driver": { "Force16Colors": true } }
+            section.Bind (settings);
+        }
+        else
+        {
+            // Flat dotted-key format: { "Driver.Force16Colors": true }
+            // MEC JSON provider stores these literally; manually map them to properties.
+            BindFlatDottedKeys (config, sectionName, settings);
+        }
+
         apply (settings);
+    }
+
+    /// <summary>
+    ///     Binds flat dotted keys (e.g., "Driver.Force16Colors") from the configuration root
+    ///     to the corresponding properties on the settings POCO.
+    /// </summary>
+    [UnconditionalSuppressMessage ("Trimming", "IL2026", Justification = "Settings POCOs are simple types.")]
+    private static void BindFlatDottedKeys<T> (IConfiguration config, string sectionName, T settings)
+    {
+        string prefix = sectionName + ".";
+
+        foreach (System.Reflection.PropertyInfo prop in typeof (T).GetProperties (System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        {
+            if (!prop.CanWrite)
+            {
+                continue;
+            }
+
+            string flatKey = prefix + prop.Name;
+            string? value = config [flatKey];
+
+            if (value is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                object? converted = ConvertValue (value, prop.PropertyType);
+
+                if (converted is not null)
+                {
+                    prop.SetValue (settings, converted);
+                }
+            }
+            catch (Exception)
+            {
+                // Skip properties that can't be converted
+            }
+        }
+    }
+
+    private static object? ConvertValue (string value, Type targetType)
+    {
+        if (targetType == typeof (string))
+        {
+            return value;
+        }
+
+        if (targetType == typeof (bool))
+        {
+            return bool.Parse (value);
+        }
+
+        if (targetType == typeof (int))
+        {
+            return int.Parse (value);
+        }
+
+        if (targetType == typeof (Rune))
+        {
+            return value.Length > 0 ? new Rune (value [0]) : new Rune ('+');
+        }
+
+        if (targetType.IsEnum)
+        {
+            return Enum.Parse (targetType, value);
+        }
+
+        // Fallback: try TypeConverter
+        System.ComponentModel.TypeConverter converter = System.ComponentModel.TypeDescriptor.GetConverter (targetType);
+
+        if (converter.CanConvertFrom (typeof (string)))
+        {
+            return converter.ConvertFromInvariantString (value);
+        }
+
+        return null;
     }
 }

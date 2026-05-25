@@ -39,10 +39,9 @@ public static class Trace
     [JsonConverter (typeof (TraceCategoryJsonConverter))]
     public static TraceCategory EnabledCategories
     {
-        get => TraceSettings.Defaults.EnabledCategories;
+        get => _asyncLocalEnabledCategories.Value;
         set
         {
-            TraceSettings.Defaults.EnabledCategories = value;
             _asyncLocalEnabledCategories.Value = value;
             EnsureBackendIfEnabled ();
         }

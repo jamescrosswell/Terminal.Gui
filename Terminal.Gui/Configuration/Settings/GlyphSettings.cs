@@ -442,4 +442,71 @@ public class GlyphSettings
     ///     Updated by the MEC binding at <see cref="IApplication"/> initialization.
     /// </summary>
     public static GlyphSettings Defaults { get; set; } = new ();
+
+    /// <summary>
+    ///     Applies the values in this settings instance to the static <see cref="Drawing.Glyphs"/> properties.
+    /// </summary>
+    internal void ApplyToStaticGlyphs ()
+    {
+        Drawing.Glyphs.WideGlyphReplacement = WideGlyphReplacement;
+        Drawing.Glyphs.File = File;
+        Drawing.Glyphs.Folder = Folder;
+        Drawing.Glyphs.HorizontalEllipsis = HorizontalEllipsis;
+        Drawing.Glyphs.VerticalFourDots = VerticalFourDots;
+        Drawing.Glyphs.Null = Null;
+        Drawing.Glyphs.CheckStateChecked = CheckStateChecked;
+        Drawing.Glyphs.CheckStateUnChecked = CheckStateUnChecked;
+        Drawing.Glyphs.CheckStateNone = CheckStateNone;
+        Drawing.Glyphs.Selected = Selected;
+        Drawing.Glyphs.UnSelected = UnSelected;
+        Drawing.Glyphs.RightArrow = RightArrow;
+        Drawing.Glyphs.LeftArrow = LeftArrow;
+        Drawing.Glyphs.DownArrow = DownArrow;
+        Drawing.Glyphs.UpArrow = UpArrow;
+        Drawing.Glyphs.LeftDefaultIndicator = LeftDefaultIndicator;
+        Drawing.Glyphs.RightDefaultIndicator = RightDefaultIndicator;
+        Drawing.Glyphs.LeftBracket = LeftBracket;
+        Drawing.Glyphs.RightBracket = RightBracket;
+        Drawing.Glyphs.BlocksMeterSegment = BlocksMeterSegment;
+        Drawing.Glyphs.ContinuousMeterSegment = ContinuousMeterSegment;
+        Drawing.Glyphs.Stipple = Stipple;
+        Drawing.Glyphs.Diamond = Diamond;
+        Drawing.Glyphs.Close = Close;
+        Drawing.Glyphs.Minimize = Minimize;
+        Drawing.Glyphs.Maximize = Maximize;
+        Drawing.Glyphs.Dot = Dot;
+        Drawing.Glyphs.DottedSquare = DottedSquare;
+        Drawing.Glyphs.BlackCircle = BlackCircle;
+        Drawing.Glyphs.Expand = Expand;
+        Drawing.Glyphs.Collapse = Collapse;
+        Drawing.Glyphs.IdenticalTo = IdenticalTo;
+        Drawing.Glyphs.Move = Move;
+        Drawing.Glyphs.SizeHorizontal = SizeHorizontal;
+        Drawing.Glyphs.SizeVertical = SizeVertical;
+        Drawing.Glyphs.SizeTopLeft = SizeTopLeft;
+        Drawing.Glyphs.SizeTopRight = SizeTopRight;
+        Drawing.Glyphs.SizeBottomRight = SizeBottomRight;
+        Drawing.Glyphs.SizeBottomLeft = SizeBottomLeft;
+        Drawing.Glyphs.Apple = Apple;
+        Drawing.Glyphs.AppleBMP = AppleBMP;
+        Drawing.Glyphs.Copy = Copy;
+        Drawing.Glyphs.HLine = HLine;
+        Drawing.Glyphs.VLine = VLine;
+        Drawing.Glyphs.HLineDbl = HLineDbl;
+        Drawing.Glyphs.VLineDbl = VLineDbl;
+        Drawing.Glyphs.HLineHvDa2 = HLineHvDa2;
+        Drawing.Glyphs.VLineHvDa3 = VLineHvDa3;
+        Drawing.Glyphs.HLineHvDa3 = HLineHvDa3;
+        Drawing.Glyphs.HLineHvDa4 = HLineHvDa4;
+        Drawing.Glyphs.VLineHvDa2 = VLineHvDa2;
+        Drawing.Glyphs.VLineHvDa4 = VLineHvDa4;
+        Drawing.Glyphs.HLineDa2 = HLineDa2;
+        Drawing.Glyphs.VLineDa3 = VLineDa3;
+        Drawing.Glyphs.HLineDa3 = HLineDa3;
+        Drawing.Glyphs.HLineDa4 = HLineDa4;
+        Drawing.Glyphs.VLineDa2 = VLineDa2;
+        Drawing.Glyphs.VLineDa4 = VLineDa4;
+        Drawing.Glyphs.HLineHv = HLineHv;
+        Drawing.Glyphs.VLineHv = VLineHv;
+    }
 }
